@@ -253,13 +253,13 @@ public sealed class ExportTests
     }
 
     [Fact]
-    public void Cli_Las14_Preserves_Extended_Classes_Instead_Of_Truncating()
+    public void Cli_Las12_Refuses_Extended_Classes_Without_Replacing_Output()
     {
         using var dir = new TempDirectory();
         string input = Path.Combine(dir.Root, "input.las");
         string output = Path.Combine(dir.Root, "output.las");
         using (var source = FakeDocument.Of(At(1, 2, 3, new PclColor(12, 34, 56)) with { Classification = 34 },
-            At(4, 5, 6) with { Classification = 255 }))
+            At(4, 5, 6) with { Classification = 31 }))
         {
             File.WriteAllBytes(input, Las(source, new PclLasOptions { Version = LasVersion.V14, PointFormat = 7 }));
         }
@@ -271,15 +271,17 @@ public sealed class ExportTests
         Assert.False(File.Exists(output));
         Assert.Single(Directory.GetFiles(dir.Root));
 
-        Assert.Equal(Program.ExitOk, Program.Run(["export", input, output, "--las14"], stdout, stderr));
-        byte[] bytes = File.ReadAllBytes(output);
-        Assert.Equal(4, bytes[25]);
-        Assert.Equal(7, bytes[104]);
+        byte[] original = [1, 2, 3];
+        File.WriteAllBytes(output, original);
+        Assert.Equal(Program.ExitFormatError, Program.Run(["export", input, output, "--force"], stdout, stderr));
+        Assert.Equal(original, File.ReadAllBytes(output));
+        Assert.Equal(2, Directory.GetFiles(dir.Root).Length);
+
+        Assert.Equal(Program.ExitOk, Program.Run(["export", input, output, "--class", "31", "--force"], stdout, stderr));
         using var done = PclFile.Open(output);
-        var points = done.ReadAllPoints().ToArray();
-        Assert.Equal(new byte?[] { 34, 255 }, points.Select(p => p.Classification));
-        Assert.Equal(new PclColor(12, 34, 56), points[0].Color);
-        Assert.Equal(new PclVector3(4, 5, 6), points[1].Position);
+        var kept = Assert.Single(done.ReadAllPoints());
+        Assert.Equal((byte)31, kept.Classification);
+        Assert.Equal(new PclVector3(4, 5, 6), kept.Position);
     }
 
     [Fact]
