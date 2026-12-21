@@ -38,9 +38,8 @@ For detailed layouts, channel encoding, warnings, configured size limits and ref
 
 ### LAS export
 
-The CLI writes LAS 1.2 point format 2 by default. Use `--las14` to write LAS 1.4 point format 7 (including RGB).
-LAS 1.2 has a five-bit classification field; export rejects retained points with codes above 31 instead of
-turning them into different classes. LAS 1.4 retains the full 0–255 code. The LAS 1.4 writer does not emit CRS WKT.
+The CLI writes LAS 1.2 point format 2. Its classification field is five bits: an export fails before
+replacing the destination if a retained point has a classification above 31. No class codes are remapped.
 
 ### PTS export
 
